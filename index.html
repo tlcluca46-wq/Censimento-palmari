@@ -38,7 +38,6 @@
     outline: none; background: #fff; color: #1a1d23;
   }
   input[type=text]:focus { border-color: #1f6feb; box-shadow: 0 0 0 3px rgba(31,111,235,.15); }
-  /* --- Input con pulsante fotocamera --- */
   .input-wrap { position: relative; }
   .input-wrap input { padding-right: 58px; }
   .scan-btn {
@@ -49,7 +48,6 @@
     display: flex; align-items: center; justify-content: center;
   }
   .scan-btn:active { background: #dbe9ff; }
-  /* --- Segmented SIM --- */
   .segmented { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .segmented button {
     padding: 14px; font-size: 16px; font-weight: 700; cursor: pointer;
@@ -68,7 +66,6 @@
   }
   .keep { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #667085; margin-top: 10px; }
   .keep input { width: 18px; height: 18px; }
-  /* --- Lista --- */
   .item { display: flex; gap: 6px; align-items: flex-start; padding: 12px 0; border-bottom: 1px solid #eef1f5; }
   .item:last-child { border-bottom: none; }
   .item .info { flex: 1; min-width: 0; }
@@ -104,7 +101,6 @@
     display: block; text-align: center; font-size: 12px; color: #b42318;
     background: none; border: none; padding: 10px; cursor: pointer; width: 100%;
   }
-  /* --- Scanner --- */
   .scanner {
     position: fixed; inset: 0; z-index: 100;
     background: #000;
@@ -210,7 +206,6 @@
 
 <div class="toast" id="toast">Salvato</div>
 
-<!-- ===== Overlay Scanner ===== -->
 <div class="scanner" id="scanner" hidden>
   <video id="scanVideo" playsinline autoplay muted></video>
   <div class="guide-label">Inquadra il PTNUMBER nel riquadro</div>
@@ -242,14 +237,19 @@
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;');
   }
+
+  // === FIX: try/catch corretto (l'if era fuori dal blocco try) ===
+  function load() {
+    try {
+      items = JSON.parse(localStorage.getItem(KEY) || '[]');
+      if (!Array.isArray(items)) items = [];
+    } catch (e) {
+      items = [];
+    }
+  }
   function save() {
     try { localStorage.setItem(KEY, JSON.stringify(items)); }
     catch (e) { alert('Impossibile salvare: memoria del browser piena o bloccata.'); }
-  }
-  function load() {
-    try { items = JSON.parse(localStorage.getItem(KEY) || '[]'); }
-    if (!Array.isArray(items)) items = [];
-    catch (e) { items = []; }
   }
 
   var toastTimer;
@@ -418,10 +418,13 @@
   var scanning = false;
   var barcodeDetector = null;
   var ocrWorker = null;
-  var ocrToken = 0;         // invalida OCR pendenti quando si chiude
-  var tesseractLoading = null;
+  var ocrToken = 0;
+  var scanLoopTimer = null;
 
   function setScanStatus(t) { statusEl.textContent = t; }
+  function buzz() {
+    if (navigator.vibrate) { try { navigator.vibrate(60); } catch (e) {} }
+  }
 
   function loadScript(src) {
     return new Promise(function (resolve, reject) {
@@ -433,50 +436,53 @@
     });
   }
 
-  // ---- Pulsante 📷 ----
   $('scanBtn').addEventListener('click', openScanner);
   $('scanClose').addEventListener('click', closeScanner);
   $('scanCapture').addEventListener('click', captureOCR);
 
   async function openScanner() {
-    // Avvia il BarcodeDetector se supportato
     barcodeDetector = null;
     if ('BarcodeDetector' in window) {
       try { barcodeDetector = new BarcodeDetector(); } catch (e) { barcodeDetector = null; }
     }
 
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      alert('Fotocamera non supportata su questo browser.');
+      alert('Fotocamera non supportata su questo browser.\nAssicurati di aprire la pagina in HTTPS.');
       return;
     }
 
     try {
       scanStream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: 'environment' },
-                 width: { ideal: 1920 }, height: { ideal: 1080 } },
+        video: {
+          facingMode: { ideal: 'environment' },
+          width: { ideal: 1920 },
+          height: { ideal: 1080 }
+        },
         audio: false
       });
     } catch (err) {
       alert('Fotocamera non accessibile:\n' + (err.message || err.name) +
-        '\n\nSu smartphone serve una pagina HTTPS (o localhost).');
+        '\n\nVerifica i permessi del browser per questo sito e che la pagina sia in HTTPS.');
       return;
     }
 
     video.srcObject = scanStream;
     scanner.hidden = false;
+
     try { await video.play(); } catch (e) {}
 
     scanning = true;
     setScanStatus(barcodeDetector
       ? 'Inquadra il PTNUMBER (codice o testo)'
-      : 'Inquadra il PTNUMBER nel riquadro');
+      : 'Inquadra il PTNUMBER, poi premi "Leggi testo"');
 
     scanLoop();
   }
 
   function closeScanner() {
     scanning = false;
-    ocrToken++; // invalida eventuali OCR in corso
+    ocrToken++;
+    if (scanLoopTimer) { clearTimeout(scanLoopTimer); scanLoopTimer = null; }
     if (scanStream) {
       scanStream.getTracks().forEach(function (t) { t.stop(); });
       scanStream = null;
@@ -485,7 +491,6 @@
     scanner.hidden = true;
   }
 
-  // ---- Loop continuo barcode detection ----
   async function scanLoop() {
     if (!scanning) return;
     if (barcodeDetector && video.readyState >= 2 && video.videoWidth) {
@@ -497,10 +502,9 @@
         }
       } catch (e) { /* ignora */ }
     }
-    setTimeout(scanLoop, 400);
+    scanLoopTimer = setTimeout(scanLoop, 400);
   }
 
-  // ---- Riconoscimento OCR ----
   async function captureOCR() {
     if (!scanning || !video.videoWidth) return;
     var myToken = ++ocrToken;
@@ -512,7 +516,6 @@
     setScanStatus('Lettura testo…');
 
     try {
-      // Carica Tesseract.js al primo uso
       if (!window.Tesseract) {
         setScanStatus('Caricamento OCR… (prima volta)');
         await loadScript('https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js');
@@ -529,14 +532,20 @@
             }
           }
         });
-        await ocrWorker.setParameters({
-          tessedit_char_whitelist: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789',
-          tessedit_pageseg_mode: '7'
-        });
+        try {
+          await ocrWorker.setParameters({
+            tessedit_char_whitelist: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
+          });
+        } catch (e) { /* non critico */ }
       }
 
-      var result = await ocrWorker.recognize(canvas);
-      if (myToken !== ocrToken) return; // scanner chiuso nel frattempo
+      var result = await Promise.race([
+        ocrWorker.recognize(canvas),
+        new Promise(function (_, rej) {
+          setTimeout(function () { rej(new Error('timeout')); }, 20000);
+        })
+      ]);
+      if (myToken !== ocrToken) return;
 
       var raw = (result && result.data && result.data.text) || '';
       var ptn = extractPtnumber(raw);
@@ -544,16 +553,15 @@
       if (ptn) {
         onScanResult(ptn);
       } else {
-        setScanStatus('Nessun testo trovato, riprova');
+        setScanStatus('Nessun testo trovato, riprova avvicinandoti');
       }
     } catch (err) {
       if (myToken === ocrToken) {
-        setScanStatus('OCR non disponibile (rete?)');
+        setScanStatus('OCR non disponibile: ' + (err.message || 'errore rete'));
       }
     }
   }
 
-  // Ritaglio area guida (80% x 30%) e ridimensionamento per OCR
   function cropToGuide() {
     var vw = video.videoWidth, vh = video.videoHeight;
     if (!vw || !vh) return null;
@@ -572,7 +580,6 @@
     return canvas;
   }
 
-  // Converte in scala di grigi (migliora l'OCR)
   function toGray(canvas) {
     var ctx = canvas.getContext('2d');
     var img = ctx.getImageData(0, 0, canvas.width, canvas.height);
@@ -585,25 +592,21 @@
     return canvas;
   }
 
-  // Estrae un PTNUMBER plausibile dal testo OCR
   function extractPtnumber(raw) {
     if (!raw) return '';
     var text = raw.toUpperCase();
-
-    // Pattern tipico: lettere opzionali + 3+ cifre + lettera opzionale
     var m = text.match(/([A-Z]{0,5}\d{3,}[A-Z]?)/);
     if (m) return m[1];
 
-    // Fallback: token alfanumerico più lungo
     var cleaned = text.replace(/[^A-Z0-9]/g, ' ');
     var tokens = cleaned.split(/\s+/).filter(function (t) { return t.length >= 3; });
     tokens.sort(function (a, b) { return b.length - a.length; });
     return tokens[0] || '';
   }
 
-  // Applica il risultato della scansione
   function onScanResult(val) {
     var v = String(val).trim().toUpperCase();
+    buzz();
     closeScanner();
     if (v) {
       ptnEl.value = v;
