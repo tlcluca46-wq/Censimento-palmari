@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1f6feb">
+<title>Censimento Palmari</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0; padding-bottom: 92px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: #f2f4f7; color: #1a1d23;
+  }
+  header {
+    position: sticky; top: 0; z-index: 10;
+    background: #1f6feb; color: #fff;
+    padding: 14px 16px;
+    display: flex; align-items: center; justify-content: space-between;
+    box-shadow: 0 2px 8px rgba(0,0,0,.15);
+  }
+  header h1 { font-size: 17px; margin: 0; font-weight: 600; }
+  .count {
+    font-size: 13px; font-weight: 700;
+    background: rgba(255,255,255,.22); padding: 4px 11px; border-radius: 999px;
+  }
+  main { padding: 12px; }
+  .card {
+    background: #fff; border-radius: 14px; padding: 14px;
+    box-shadow: 0 1px 3px rgba(0,0,0,.08); margin-bottom: 12px;
+  }
+  .field { margin-bottom: 12px; }
+  .field:last-child { margin-bottom: 0; }
+  label { font-size: 13px; font-weight: 600; color: #4a5260; display: block; margin-bottom: 6px; }
+  input[type=text] {
+    width: 100%; padding: 14px 12px; font-size: 16px;
+    border: 1.5px solid #d5dae1; border-radius: 10px;
+    outline: none; background: #fff; color: #1a1d23;
+  }
+  input[type=text]:focus { border-color: #1f6feb; box-shadow: 0 0 0 3px rgba(31,111,235,.15); }
+  /* --- Input con pulsante fotocamera --- */
+  .input-wrap { position: relative; }
+  .input-wrap input { padding-right: 58px; }
+  .scan-btn {
+    position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+    width: 44px; height: 44px; border-radius: 10px;
+    border: none; background: #eef4ff; color: #1f6feb;
+    font-size: 20px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .scan-btn:active { background: #dbe9ff; }
+  /* --- Segmented SIM --- */
+  .segmented { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .segmented button {
+    padding: 14px; font-size: 16px; font-weight: 700; cursor: pointer;
+    border: 1.5px solid #d5dae1; background: #fff; color: #4a5260; border-radius: 10px;
+  }
+  .segmented button.active { background: #1f6feb; border-color: #1f6feb; color: #fff; }
+  .btn-primary {
+    width: 100%; padding: 16px; font-size: 17px; font-weight: 700; cursor: pointer;
+    border: none; border-radius: 12px; background: #1f6feb; color: #fff; margin-top: 4px;
+  }
+  .btn-primary:active { background: #1a5fd0; }
+  .btn-secondary {
+    width: 100%; padding: 14px; font-size: 15px; font-weight: 600; cursor: pointer;
+    border: 1.5px solid #d5dae1; border-radius: 12px; background: #fff; color: #4a5260;
+    margin-top: 8px; display: none;
+  }
+  .keep { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #667085; margin-top: 10px; }
+  .keep input { width: 18px; height: 18px; }
+  /* --- Lista --- */
+  .item { display: flex; gap: 6px; align-items: flex-start; padding: 12px 0; border-bottom: 1px solid #eef1f5; }
+  .item:last-child { border-bottom: none; }
+  .item .info { flex: 1; min-width: 0; }
+  .item .pt { font-weight: 700; font-size: 16px; }
+  .item .meta { font-size: 13px; color: #667085; margin-top: 2px; }
+  .badge {
+    display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 8px;
+    border-radius: 999px; margin-left: 6px; vertical-align: middle;
+  }
+  .badge.si { background: #e6f4ea; color: #1a7f37; }
+  .badge.no { background: #fdecec; color: #b42318; }
+  .icon-btn { background: none; border: none; font-size: 18px; padding: 6px 8px; cursor: pointer; color: #8892a0; }
+  .empty { text-align: center; color: #8892a0; font-size: 14px; padding: 18px 0; margin: 0; }
+  .bottom {
+    position: fixed; bottom: 0; left: 0; right: 0;
+    padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+    background: #fff; box-shadow: 0 -2px 10px rgba(0,0,0,.08);
+    display: flex; gap: 8px;
+  }
+  .bottom button {
+    flex: 1; padding: 15px; font-size: 16px; font-weight: 700; cursor: pointer;
+    border: none; border-radius: 12px; background: #1a7f37; color: #fff;
+  }
+  .bottom button:active { background: #146c2e; }
+  .toast {
+    position: fixed; bottom: 100px; left: 50%; transform: translateX(-50%);
+    background: #1a1d23; color: #fff; padding: 10px 20px; border-radius: 999px;
+    font-size: 14px; font-weight: 600; opacity: 0; pointer-events: none;
+    transition: opacity .25s; z-index: 200; max-width: 80%; text-align: center;
+  }
+  .toast.show { opacity: 1; }
+  .clear-link {
+    display: block; text-align: center; font-size: 12px; color: #b42318;
+    background: none; border: none; padding: 10px; cursor: pointer; width: 100%;
+  }
+  /* --- Scanner --- */
+  .scanner {
+    position: fixed; inset: 0; z-index: 100;
+    background: #000;
+    touch-action: none;
+  }
+  .scanner[hidden] { display: none; }
+  .scanner video {
+    position: absolute; inset: 0;
+    width: 100%; height: 100%; object-fit: cover;
+  }
+  .scanner .guide {
+    position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    width: 80%; height: 30%;
+    border: 3px dashed #4ade80; border-radius: 12px;
+    pointer-events: none;
+    box-shadow: 0 0 0 200vmax rgba(0,0,0,0.45);
+    z-index: 1;
+  }
+  .scanner .guide-label {
+    position: absolute; left: 50%; top: 50%;
+    transform: translate(-50%, calc(-50% - 22vh));
+    color: #fff; font-size: 13px; font-weight: 600;
+    background: rgba(0,0,0,0.55); padding: 5px 12px; border-radius: 999px;
+    z-index: 2; pointer-events: none; white-space: nowrap;
+  }
+  .scanner .bar {
+    position: absolute; bottom: 0; left: 0; right: 0;
+    padding: 14px 14px calc(14px + env(safe-area-inset-bottom));
+    background: linear-gradient(to top, rgba(0,0,0,0.85), rgba(0,0,0,0.35) 70%, transparent);
+    color: #fff; display: flex; align-items: center; gap: 10px;
+    z-index: 3;
+  }
+  .scanner .status {
+    flex: 1; font-size: 14px; font-weight: 600; text-align: center;
+    min-height: 20px;
+  }
+  .scanner .bar button {
+    padding: 12px 16px; border-radius: 10px; font-weight: 700; font-size: 15px;
+    border: none; cursor: pointer; white-space: nowrap;
+  }
+  .scanner #scanClose { background: #2a2f3a; color: #fff; }
+  .scanner #scanCapture { background: #1f6feb; color: #fff; }
+  .scanner #scanCapture:active { background: #1a5fd0; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Censimento Palmari</h1>
+  <span class="count" id="count">0</span>
+</header>
+
+<main>
+  <form id="form" class="card" autocomplete="off">
+    <div class="field">
+      <label for="ptnumber">PTNUMBER *</label>
+      <div class="input-wrap">
+        <input id="ptnumber" type="text" required autocapitalize="characters"
+               autocorrect="off" spellcheck="false" placeholder="es. 0012345">
+        <button type="button" class="scan-btn" id="scanBtn"
+                aria-label="Scansiona con fotocamera" title="Scansiona">📷</button>
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="marca">Marca</label>
+      <input id="marca" type="text" list="marcheList" placeholder="es. Zebra">
+      <datalist id="marcheList"></datalist>
+    </div>
+
+    <div class="field">
+      <label for="reparto">Reparto</label>
+      <input id="reparto" type="text" list="repartiList" placeholder="es. Magazzino">
+      <datalist id="repartiList"></datalist>
+    </div>
+
+    <div class="field">
+      <label>SIM</label>
+      <div class="segmented" id="simGroup">
+        <button type="button" data-val="SI">SI</button>
+        <button type="button" data-val="NO" class="active">NO</button>
+      </div>
+    </div>
+
+    <button type="submit" class="btn-primary" id="submitBtn">Aggiungi</button>
+    <button type="button" class="btn-secondary" id="cancelBtn">Annulla modifica</button>
+
+    <label class="keep">
+      <input type="checkbox" id="keep" checked>
+      Mantieni Marca/Reparto per il prossimo inserimento
+    </label>
+  </form>
+
+  <div class="card">
+    <div id="list"></div>
+    <button class="clear-link" id="clearAll" style="display:none">Svuota tutti i dati</button>
+  </div>
+</main>
+
+<div class="bottom">
+  <button id="exportBtn">⬇ Esporta CSV / Excel</button>
+</div>
+
+<div class="toast" id="toast">Salvato</div>
+
+<!-- ===== Overlay Scanner ===== -->
+<div class="scanner" id="scanner" hidden>
+  <video id="scanVideo" playsinline autoplay muted></video>
+  <div class="guide-label">Inquadra il PTNUMBER nel riquadro</div>
+  <div class="guide"></div>
+  <div class="bar">
+    <button type="button" id="scanClose">✕</button>
+    <div class="status" id="scanStatus">Avvio fotocamera…</div>
+    <button type="button" id="scanCapture">Leggi testo</button>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var KEY = 'censimento_palmari_v1';
+  var items = [];
+  var editingId = null;
+  var simValue = 'NO';
+
+  var $ = function (id) { return document.getElementById(id); };
+  var form = $('form'), listEl = $('list');
+  var ptnEl = $('ptnumber'), marcaEl = $('marca'), repartoEl = $('reparto');
+  var keepEl = $('keep'), submitBtn = $('submitBtn'), cancelBtn = $('cancelBtn');
+
+  function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+  function escHtml(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(items)); }
+    catch (e) { alert('Impossibile salvare: memoria del browser piena o bloccata.'); }
+  }
+  function load() {
+    try { items = JSON.parse(localStorage.getItem(KEY) || '[]'); }
+    if (!Array.isArray(items)) items = [];
+    catch (e) { items = []; }
+  }
+
+  var toastTimer;
+  function toast(msg) {
+    var t = $('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.classList.remove('show'); }, 1600);
+  }
+
+  // ==================== FORM ====================
+  $('simGroup').addEventListener('click', function (e) {
+    var btn = e.target.closest('button');
+    if (!btn) return;
+    simValue = btn.dataset.val;
+    Array.prototype.forEach.call(this.querySelectorAll('button'), function (b) {
+      b.classList.toggle('active', b === btn);
+    });
+  });
+
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var pt = ptnEl.value.trim().toUpperCase();
+    var marca = marcaEl.value.trim();
+    var reparto = repartoEl.value.trim();
+    if (!pt) { ptnEl.focus(); return; }
+
+    if (editingId) {
+      var it = items.filter(function (x) { return x.id === editingId; })[0];
+      if (it) { it.ptnumber = pt; it.marca = marca; it.reparto = reparto; it.sim = simValue; }
+      editingId = null;
+      submitBtn.textContent = 'Aggiungi';
+      cancelBtn.style.display = 'none';
+      toast('Aggiornato');
+    } else {
+      var dup = items.some(function (x) { return x.ptnumber === pt; });
+      if (dup && !confirm('PTNUMBER ' + pt + ' già presente. Aggiungere comunque?')) return;
+      items.push({ id: uid(), ptnumber: pt, marca: marca, reparto: reparto, sim: simValue, ts: Date.now() });
+      toast('Aggiunto');
+    }
+
+    save(); render();
+    ptnEl.value = '';
+    if (!keepEl.checked) { marcaEl.value = ''; repartoEl.value = ''; }
+    ptnEl.focus();
+  });
+
+  cancelBtn.addEventListener('click', function () {
+    editingId = null;
+    submitBtn.textContent = 'Aggiungi';
+    cancelBtn.style.display = 'none';
+    form.reset();
+    simValue = 'NO';
+    Array.prototype.forEach.call($('simGroup').querySelectorAll('button'), function (b) {
+      b.classList.toggle('active', b.dataset.val === 'NO');
+    });
+    ptnEl.focus();
+  });
+
+  listEl.addEventListener('click', function (e) {
+    var btn = e.target.closest('button[data-act]');
+    if (!btn) return;
+    var id = btn.dataset.id;
+
+    if (btn.dataset.act === 'del') {
+      var it = items.filter(function (x) { return x.id === id; })[0];
+      if (!confirm('Eliminare ' + (it ? it.ptnumber : '') + ' ?')) return;
+      items = items.filter(function (x) { return x.id !== id; });
+      if (editingId === id) cancelBtn.click();
+      save(); render(); toast('Eliminato');
+    }
+    if (btn.dataset.act === 'edit') {
+      var it2 = items.filter(function (x) { return x.id === id; })[0];
+      if (!it2) return;
+      editingId = id;
+      ptnEl.value = it2.ptnumber;
+      marcaEl.value = it2.marca || '';
+      repartoEl.value = it2.reparto || '';
+      simValue = it2.sim || 'NO';
+      Array.prototype.forEach.call($('simGroup').querySelectorAll('button'), function (b) {
+        b.classList.toggle('active', b.dataset.val === simValue);
+      });
+      submitBtn.textContent = 'Aggiorna';
+      cancelBtn.style.display = 'block';
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      ptnEl.focus();
+    }
+  });
+
+  $('clearAll').addEventListener('click', function () {
+    if (!items.length) return;
+    if (!confirm('Cancellare TUTTI i ' + items.length + ' record? Operazione irreversibile.')) return;
+    items = []; save(); render(); toast('Dati cancellati');
+  });
+
+  function render() {
+    $('count').textContent = items.length;
+    listEl.innerHTML = '';
+    $('clearAll').style.display = items.length ? 'block' : 'none';
+
+    if (!items.length) {
+      listEl.innerHTML = '<p class="empty">Nessun palmare censito</p>';
+    } else {
+      items.slice().reverse().forEach(function (it) {
+        var div = document.createElement('div');
+        div.className = 'item';
+        div.innerHTML =
+          '<div class="info">' +
+            '<div class="pt">' + escHtml(it.ptnumber) +
+              '<span class="badge ' + (it.sim === 'SI' ? 'si' : 'no') + '">SIM ' + escHtml(it.sim || 'NO') + '</span>' +
+            '</div>' +
+            '<div class="meta">' + escHtml(it.marca || '—') + ' · ' + escHtml(it.reparto || '—') + '</div>' +
+          '</div>' +
+          '<button class="icon-btn" data-act="edit" data-id="' + it.id + '" title="Modifica">✏️</button>' +
+          '<button class="icon-btn" data-act="del" data-id="' + it.id + '" title="Elimina">🗑️</button>';
+        listEl.appendChild(div);
+      });
+    }
+    fillDatalist('marcheList', 'marca');
+    fillDatalist('repartiList', 'reparto');
+  }
+
+  function fillDatalist(listId, field) {
+    var dl = $(listId);
+    var seen = {}, vals = [];
+    items.forEach(function (it) {
+      var v = (it[field] || '').trim();
+      if (v && !seen[v.toLowerCase()]) { seen[v.toLowerCase()] = 1; vals.push(v); }
+    });
+    vals.sort();
+    dl.innerHTML = vals.map(function (v) { return '<option value="' + escHtml(v) + '"></option>'; }).join('');
+  }
+
+  // ==================== EXPORT CSV ====================
+  function csvEscape(v) {
+    v = String(v == null ? '' : v);
+    return /[";\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
+  }
+  $('exportBtn').addEventListener('click', function () {
+    if (!items.length) { alert('Nessun dato da esportare.'); return; }
+    var header = ['PTNUMBER', 'MARCA', 'REPARTO', 'SIM'];
+    var rows = items.map(function (it) {
+      return [it.ptnumber, it.marca, it.reparto, it.sim].map(csvEscape).join(';');
+    });
+    var csv = '\uFEFF' + header.join(';') + '\r\n' + rows.join('\r\n');
+    var blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    var d = new Date();
+    var stamp = d.getFullYear() + '-' +
+      String(d.getMonth() + 1).padStart(2, '0') + '-' +
+      String(d.getDate()).padStart(2, '0');
+    a.href = url;
+    a.download = 'censimento_palmari_' + stamp + '.csv';
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+    toast('CSV esportato');
+  });
+
+  // ==================== SCANNER FOTOCAMERA ====================
+  var scanner = $('scanner');
+  var video = $('scanVideo');
+  var statusEl = $('scanStatus');
+  var scanStream = null;
+  var scanning = false;
+  var barcodeDetector = null;
+  var ocrWorker = null;
+  var ocrToken = 0;         // invalida OCR pendenti quando si chiude
+  var tesseractLoading = null;
+
+  function setScanStatus(t) { statusEl.textContent = t; }
+
+  function loadScript(src) {
+    return new Promise(function (resolve, reject) {
+      var s = document.createElement('script');
+      s.src = src;
+      s.onload = resolve;
+      s.onerror = function () { reject(new Error('Impossibile caricare ' + src)); };
+      document.head.appendChild(s);
+    });
+  }
+
+  // ---- Pulsante 📷 ----
+  $('scanBtn').addEventListener('click', openScanner);
+  $('scanClose').addEventListener('click', closeScanner);
+  $('scanCapture').addEventListener('click', captureOCR);
+
+  async function openScanner() {
+    // Avvia il BarcodeDetector se supportato
+    barcodeDetector = null;
+    if ('BarcodeDetector' in window) {
+      try { barcodeDetector = new BarcodeDetector(); } catch (e) { barcodeDetector = null; }
+    }
+
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      alert('Fotocamera non supportata su questo browser.');
+      return;
+    }
+
+    try {
+      scanStream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: 'environment' },
+                 width: { ideal: 1920 }, height: { ideal: 1080 } },
+        audio: false
+      });
+    } catch (err) {
+      alert('Fotocamera non accessibile:\n' + (err.message || err.name) +
+        '\n\nSu smartphone serve una pagina HTTPS (o localhost).');
+      return;
+    }
+
+    video.srcObject = scanStream;
+    scanner.hidden = false;
+    try { await video.play(); } catch (e) {}
+
+    scanning = true;
+    setScanStatus(barcodeDetector
+      ? 'Inquadra il PTNUMBER (codice o testo)'
+      : 'Inquadra il PTNUMBER nel riquadro');
+
+    scanLoop();
+  }
+
+  function closeScanner() {
+    scanning = false;
+    ocrToken++; // invalida eventuali OCR in corso
+    if (scanStream) {
+      scanStream.getTracks().forEach(function (t) { t.stop(); });
+      scanStream = null;
+    }
+    video.srcObject = null;
+    scanner.hidden = true;
+  }
+
+  // ---- Loop continuo barcode detection ----
+  async function scanLoop() {
+    if (!scanning) return;
+    if (barcodeDetector && video.readyState >= 2 && video.videoWidth) {
+      try {
+        var codes = await barcodeDetector.detect(video);
+        if (codes && codes.length && codes[0].rawValue) {
+          onScanResult(codes[0].rawValue);
+          return;
+        }
+      } catch (e) { /* ignora */ }
+    }
+    setTimeout(scanLoop, 400);
+  }
+
+  // ---- Riconoscimento OCR ----
+  async function captureOCR() {
+    if (!scanning || !video.videoWidth) return;
+    var myToken = ++ocrToken;
+
+    var canvas = cropToGuide();
+    if (!canvas) return;
+    canvas = toGray(canvas);
+
+    setScanStatus('Lettura testo…');
+
+    try {
+      // Carica Tesseract.js al primo uso
+      if (!window.Tesseract) {
+        setScanStatus('Caricamento OCR… (prima volta)');
+        await loadScript('https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js');
+      }
+      if (!ocrWorker) {
+        setScanStatus('Inizializzazione OCR…');
+        ocrWorker = await window.Tesseract.createWorker('eng', 1, {
+          logger: function (m) {
+            if (myToken !== ocrToken) return;
+            if (m.status === 'recognizing text') {
+              setScanStatus('Lettura ' + Math.round((m.progress || 0) * 100) + '%');
+            } else if (m.status) {
+              setScanStatus(m.status);
+            }
+          }
+        });
+        await ocrWorker.setParameters({
+          tessedit_char_whitelist: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789',
+          tessedit_pageseg_mode: '7'
+        });
+      }
+
+      var result = await ocrWorker.recognize(canvas);
+      if (myToken !== ocrToken) return; // scanner chiuso nel frattempo
+
+      var raw = (result && result.data && result.data.text) || '';
+      var ptn = extractPtnumber(raw);
+
+      if (ptn) {
+        onScanResult(ptn);
+      } else {
+        setScanStatus('Nessun testo trovato, riprova');
+      }
+    } catch (err) {
+      if (myToken === ocrToken) {
+        setScanStatus('OCR non disponibile (rete?)');
+      }
+    }
+  }
+
+  // Ritaglio area guida (80% x 30%) e ridimensionamento per OCR
+  function cropToGuide() {
+    var vw = video.videoWidth, vh = video.videoHeight;
+    if (!vw || !vh) return null;
+    var gw = vw * 0.8, gh = vh * 0.3;
+    var gx = (vw - gw) / 2, gy = (vh - gh) / 2;
+
+    var targetW = 1400;
+    var scale = targetW / gw;
+    var canvas = document.createElement('canvas');
+    canvas.width = Math.floor(gw * scale);
+    canvas.height = Math.floor(gh * scale);
+    var ctx = canvas.getContext('2d');
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(video, gx, gy, gw, gh, 0, 0, canvas.width, canvas.height);
+    return canvas;
+  }
+
+  // Converte in scala di grigi (migliora l'OCR)
+  function toGray(canvas) {
+    var ctx = canvas.getContext('2d');
+    var img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    var d = img.data;
+    for (var i = 0; i < d.length; i += 4) {
+      var g = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+      d[i] = d[i + 1] = d[i + 2] = g;
+    }
+    ctx.putImageData(img, 0, 0);
+    return canvas;
+  }
+
+  // Estrae un PTNUMBER plausibile dal testo OCR
+  function extractPtnumber(raw) {
+    if (!raw) return '';
+    var text = raw.toUpperCase();
+
+    // Pattern tipico: lettere opzionali + 3+ cifre + lettera opzionale
+    var m = text.match(/([A-Z]{0,5}\d{3,}[A-Z]?)/);
+    if (m) return m[1];
+
+    // Fallback: token alfanumerico più lungo
+    var cleaned = text.replace(/[^A-Z0-9]/g, ' ');
+    var tokens = cleaned.split(/\s+/).filter(function (t) { return t.length >= 3; });
+    tokens.sort(function (a, b) { return b.length - a.length; });
+    return tokens[0] || '';
+  }
+
+  // Applica il risultato della scansione
+  function onScanResult(val) {
+    var v = String(val).trim().toUpperCase();
+    closeScanner();
+    if (v) {
+      ptnEl.value = v;
+      ptnEl.dispatchEvent(new Event('input', { bubbles: true }));
+      toast('Letto: ' + v);
+      setTimeout(function () { marcaEl.focus(); }, 150);
+    }
+  }
+
+  // ==================== AVVIO ====================
+  load();
+  render();
+  ptnEl.focus();
+})();
+</script>
+</body>
+</html>
